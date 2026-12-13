@@ -1,0 +1,45 @@
+[
+  {
+    "id": "metodika",
+    "name": "Методика преподавания IT дисциплин в высшей школе",
+    "teacher": "Жумагулова С. К.",
+    "exam": "2026-12-21T17:00",
+    "file": "metodika.json"
+  },
+  {
+    "id": "psychology",
+    "name": "Психология управления",
+    "teacher": "Капбасова Г. Б.",
+    "exam": "2026-12-24T14:00",
+    "file": "psychology.json"
+  },
+  {
+    "id": "pedagogy",
+    "name": "Педагогика высшей школы",
+    "teacher": "Жекибаева Б. А.",
+    "exam": "2026-12-25T10:00",
+    "file": "pedagogy.json"
+  },
+  {
+    "id": "philosophy",
+    "name": "История и философия науки",
+    "teacher": "Аринова О. Т.",
+    "exam": "2026-12-28T14:00",
+    "file": "philosophy.json"
+  },
+  {
+    "id": "research",
+    "name": "Организация и планирование научных исследований",
+    "teacher": "Спирина Е. А.",
+    "exam": "2026-12-29T15:00",
+    "file": "research.json"
+  },
+  {
+    "id": "demo",
+    "name": "Демо: проверка работы тренажёра",
+    "teacher": "—",
+    "exam": "",
+    "file": "demo.json",
+    "demo": true
+  }
+]
