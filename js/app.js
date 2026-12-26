@@ -215,17 +215,32 @@
 
       h += '<h2 style="margin-top:24px">Темы</h2><p class="muted small" style="margin:-6px 0 10px">Нажмите на тему, чтобы потренироваться только по ней.</p>' +
         '<div class="panel">';
-      topicsOf(qs).forEach(function (t, i) {
-        var ok = t.items.filter(function (q) { return st[q.id] && st[q.id].s === "ok"; }).length;
-        h += '<button class="topic-row" data-topic="' + i + '"><span class="t-name">' + esc(t.name) + "</span>" +
-          '<span class="t-meta">' + (ok ? '<span class="badge ' + (ok === t.items.length ? "green" : "") + '">' + ok + " / " + t.items.length + "</span>" : qWord(t.items.length)) +
+      var units = [];
+      var chunk = s.topicChunk || 0;
+      function rowHtml(u, idx, label, sub) {
+        var ok = u.items.filter(function (q) { return st[q.id] && st[q.id].s === "ok"; }).length;
+        return '<button class="topic-row' + (sub ? " sub" : "") + '" data-topic="' + idx + '"><span class="t-name">' + esc(label) + "</span>" +
+          '<span class="t-meta">' + (ok ? '<span class="badge ' + (ok === u.items.length ? "green" : "") + '">' + ok + " / " + u.items.length + "</span>" : qWord(u.items.length)) +
           '</span><span class="arrow">→</span></button>';
+      }
+      topicsOf(qs).forEach(function (t) {
+        if (chunk && t.items.length > 20) {
+          h += '<div class="topic-group"><span class="t-name">' + esc(t.name) + '</span><span class="t-meta">' + qWord(t.items.length) + "</span></div>";
+          for (var k = 0; k < t.items.length; k += chunk) {
+            var part = t.items.slice(k, k + chunk);
+            var u = { name: t.name + " (" + (k + 1) + "–" + (k + part.length) + ")", items: part };
+            units.push(u);
+            h += rowHtml(u, units.length - 1, "Часть " + (k / chunk + 1) + " · вопросы " + (k + 1) + "–" + (k + part.length), true);
+          }
+        } else {
+          units.push(t);
+          h += rowHtml(t, units.length - 1, t.name, false);
+        }
       });
       h += "</div>";
       if (Object.keys(st).length) h += '<p><button class="btn link" id="reset" style="color:var(--muted)">Сбросить мой прогресс по дисциплине</button></p>';
       app.innerHTML = h;
 
-      var topics = topicsOf(qs);
       app.querySelectorAll("[data-start]").forEach(function (b) {
         b.onclick = function () {
           var m = b.getAttribute("data-start");
@@ -236,7 +251,7 @@
       });
       app.querySelectorAll("[data-topic]").forEach(function (b) {
         b.onclick = function () {
-          var t = topics[+b.getAttribute("data-topic")];
+          var t = units[+b.getAttribute("data-topic")];
           startSession(sid, "topic", "Тема: " + t.name, shuffle(t.items));
         };
       });

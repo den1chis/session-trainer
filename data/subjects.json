@@ -25,7 +25,8 @@
     "name": "История и философия науки",
     "teacher": "Аринова О. Т.",
     "exam": "2026-12-28T14:00",
-    "file": "philosophy.json"
+    "file": "philosophy.json",
+    "topicChunk": 10
   },
   {
     "id": "research",

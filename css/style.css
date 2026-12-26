@@ -114,6 +114,14 @@ h2 { font-size: 17px; margin: 0 0 12px; color: var(--navy-dark); }
 .topic-row:hover { background: #f5f9ff; }
 .topic-row .t-name { flex: 1; font-weight: 500; }
 .topic-row .t-meta { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.topic-group {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px 6px;
+  border-bottom: 1px solid var(--border); background: #f6f8fb;
+}
+.topic-group .t-name { flex: 1; font-weight: 600; color: var(--navy-dark); }
+.topic-group .t-meta { font-size: 13px; color: var(--muted); }
+.topic-row.sub { padding-left: 32px; }
+.topic-row.sub .t-name { font-weight: 400; }
 .topic-row .arrow { color: var(--blue); font-weight: 700; }
 .note {
   padding: 10px 12px; border-left: 3px solid var(--amber); background: var(--amber-bg);
