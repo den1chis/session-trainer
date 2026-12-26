@@ -209,3 +209,21 @@ h2 { font-size: 17px; margin: 0 0 12px; color: var(--navy-dark); }
   .qgrid { grid-template-columns: repeat(5, 1fr); }
   .test-nav .btn { flex: 1; }
 }
+
+/* избранное и трудные вопросы */
+.fav {
+  border: 1px solid var(--border); background: #fff; color: var(--muted);
+  border-radius: 14px; padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.fav:hover { border-color: #e0a800; color: #9a7300; }
+.fav.on { background: #fff6d6; border-color: #e0a800; color: #9a7300; font-weight: 600; }
+.test-head .fav { margin-left: auto; }
+.review-q .fav { margin-left: 6px; font-weight: 400; vertical-align: 1px; }
+.blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.blocks .panel { margin: 0; }
+.mini-q {
+  display: flex; gap: 10px; justify-content: space-between; align-items: flex-start;
+  padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 14px;
+}
+.mini-q span:first-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 760px) { .blocks { grid-template-columns: 1fr; } }

@@ -114,6 +114,43 @@
     });
     return order.map(function (k) { return map[k]; });
   }
+  function favOf(sid) { return load("st_fav_" + sid, []); }
+  function isFav(sid, id) { return favOf(sid).indexOf(id) >= 0; }
+  function toggleFav(sid, id) {
+    var f = favOf(sid), i = f.indexOf(id);
+    if (i >= 0) f.splice(i, 1); else f.push(id);
+    save("st_fav_" + sid, f);
+    return i < 0;
+  }
+  function favBtn(sid, id) {
+    var on = isFav(sid, id);
+    return '<button class="fav' + (on ? " on" : "") + '" data-fav="' + id + '" data-sid="' + sid + '" title="Избранное">' +
+      (on ? "★ В избранном" : "☆ В избранное") + "</button>";
+  }
+  function favQuestions(sid, qs) {
+    var f = favOf(sid), m = {};
+    qs.forEach(function (q) { m[q.id] = q; });
+    return f.map(function (id) { return m[id]; }).filter(Boolean);
+  }
+  function hardOf(sid, qs) {
+    var st = statsOf(sid);
+    return qs.filter(function (q) { return st[q.id] && st[q.id].w >= 2; }).sort(function (a, b) {
+      var A = st[a.id], B = st[b.id];
+      return (B.w - A.w) || (B.w / (B.w + B.c) - A.w / (A.w + A.c));
+    });
+  }
+  function qListBlock(title, list, mode, sid, extra) {
+    var st = statsOf(sid);
+    var h = '<div class="panel"><div class="panel-head">' + title + ' <span class="muted small">' + list.length + "</span></div>";
+    h += list.slice(0, 5).map(function (q) {
+      var r = st[q.id];
+      return '<div class="mini-q"><span>' + esc(q.q) + "</span>" + (extra && r ? '<span class="badge red">✗ ' + r.w + (r.c ? ' · ✓ ' + r.c : "") + "</span>" : "") + "</div>";
+    }).join("");
+    if (list.length > 5) h += '<div class="mini-q muted small">и ещё ' + (list.length - 5) + "</div>";
+    h += '<div class="panel-body" style="padding:12px 16px"><button class="btn" data-start="' + mode + '">Пройти (' + list.length + ")</button></div></div>";
+    return h;
+  }
+
   function mistakesOf(sid, qs) {
     var st = statsOf(sid);
     return qs.filter(function (q) { return st[q.id] && st[q.id].s === "bad"; });
@@ -212,6 +249,15 @@
       if (mist.length) {
         h += '<p style="margin:10px 0 0"><button class="btn link" data-start="mistakes">Прорешать мои ошибки (' + mist.length + ") →</button></p>";
       }
+      var favs = favQuestions(sid, qs), hard = hardOf(sid, qs);
+      if (favs.length || hard.length) {
+        h += '<div class="blocks" style="margin-top:20px">';
+        if (favs.length) h += qListBlock("★ Избранное", favs, "favs", sid, false);
+        if (hard.length) h += qListBlock("Чаще всего ошибаюсь", hard, "hard", sid, true);
+        h += "</div>";
+      } else {
+        h += '<p class="muted small" style="margin:10px 0 0">Отмечайте вопросы звёздочкой ☆ во время теста — они соберутся здесь в «Избранное». Вопросы, где вы ошиблись 2 раза и больше, появятся в блоке «Чаще всего ошибаюсь».</p>';
+      }
 
       h += '<h2 style="margin-top:24px">Темы</h2><p class="muted small" style="margin:-6px 0 10px">Нажмите на тему, чтобы потренироваться только по ней.</p>' +
         '<div class="panel">';
@@ -247,6 +293,8 @@
           if (m === "exam") startSession(sid, "exam", "Экзамен", shuffle(qs).slice(0, EXAM_COUNT));
           if (m === "practice") startSession(sid, "practice", "Тренировка", shuffle(qs));
           if (m === "mistakes") startSession(sid, "mistakes", "Работа над ошибками", shuffle(mistakesOf(sid, qs)));
+          if (m === "favs") startSession(sid, "favs", "Избранное", shuffle(favQuestions(sid, qs)));
+          if (m === "hard") startSession(sid, "hard", "Чаще всего ошибаюсь", shuffle(hardOf(sid, qs)));
         };
       });
       app.querySelectorAll("[data-topic]").forEach(function (b) {
@@ -348,6 +396,7 @@
       session.items.forEach(function (x) { if (x.ans != null) { if (x.order[x.ans] === map[x.qid].answer) okN++; else badN++; } });
       h += '<span class="score-line"><span class="ok">✓ ' + okN + '</span><span class="bad">✗ ' + badN + "</span></span>";
     }
+    h += favBtn(session.sid, q.id);
     h += '</div><div class="panel-body"><p class="question-text">' + esc(q.q) + "</p>" +
       '<div class="options' + (locked ? " locked" : "") + '" role="radiogroup">' + opts + "</div>" + fb + "</div>";
 
@@ -471,7 +520,7 @@
       h += '<div class="panel"><div class="panel-head">' + (wrong.length ? "Ошибки: " + wrong.length : "Ошибок нет") + "</div>";
       h += wrong.length ? wrong.map(function (it) {
         var q = map[it.qid];
-        return '<div class="review-item"><div class="review-q">' + esc(q.q) + '</div><div class="review-a">' +
+        return '<div class="review-item"><div class="review-q">' + esc(q.q) + " " + favBtn(r.sid, q.id) + '</div><div class="review-a">' +
           "Ваш ответ: " + (it.ans == null ? '<span class="bad">нет ответа</span>' : '<span class="bad">' + esc(q.options[it.order[it.ans]]) + "</span>") +
           '<br>Правильный: <span class="ok">' + esc(q.options[q.answer]) + "</span></div>" +
           (q.disputed && q.note ? '<div class="note"><b>Спорный вопрос.</b> ' + esc(q.note) + "</div>" : "") + "</div>";
@@ -510,6 +559,14 @@
     else if (k === "ArrowLeft" && isExam()) { goTo(session.cur - 1); e.preventDefault(); }
   });
   window.addEventListener("hashchange", route);
+  app.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-fav]");
+    if (!b) return;
+    e.stopPropagation();
+    var on = toggleFav(b.getAttribute("data-sid"), b.getAttribute("data-fav"));
+    b.classList.toggle("on", on);
+    b.textContent = on ? "★ В избранном" : "☆ В избранное";
+  });
 
   session = load("st_session", null);
   if (session && (session.finished || !session.items)) session = null;
