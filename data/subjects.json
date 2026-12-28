@@ -34,6 +34,7 @@
     "teacher": "Спирина Е. А.",
     "exam": "2026-12-29T15:00",
     "file": "research.json",
-    "topicChunk": 10
+    "topicChunk": 10,
+    "cards": true
   }
 ]

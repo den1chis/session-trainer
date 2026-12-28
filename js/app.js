@@ -106,6 +106,102 @@
       return cache[sid];
     });
   }
+  function unitsOf(s, qs) {
+    var units = [], chunk = s.topicChunk || 0;
+    topicsOf(qs).forEach(function (t) {
+      if (chunk && t.items.length > 20) {
+        for (var k = 0; k < t.items.length; k += chunk) {
+          var part = t.items.slice(k, k + chunk);
+          units.push({ name: t.name + " · часть " + (k / chunk + 1) + " (" + (k + 1) + "–" + (k + part.length) + ")", items: part });
+        }
+      } else units.push({ name: t.name, items: t.items });
+    });
+    return units;
+  }
+
+  /* ---------- карточки ---------- */
+  var cardState = null;
+  function renderCards(sid) {
+    topRight.innerHTML = "";
+    var s = subjectById(sid);
+    if (!s) return notFound();
+    loadSubject(sid).then(function (d) {
+      var qs = d.questions;
+      var units = unitsOf(s, qs);
+      var favs = favQuestions(sid, qs);
+      function deckFor(key) {
+        if (key === "all") return qs.slice();
+        if (key === "fav") return favs.slice();
+        return units[+key].items.slice();
+      }
+      if (!cardState || cardState.sid !== sid) {
+        cardState = { sid: sid, key: "all", deck: shuffle(qs), pos: 0, known: 0, flipped: false, total: qs.length };
+      }
+      function restart(key) {
+        var list = deckFor(key);
+        var api = cardState && cardState.api;
+        cardState = { sid: sid, key: key, deck: shuffle(list), pos: 0, known: 0, flipped: false, total: list.length, api: api };
+        draw();
+      }
+      function draw() {
+        var c = cardState;
+        var h = '<a class="back" href="#/s/' + sid + '">← ' + esc(s.name) + "</a><h1>Карточки</h1>";
+        h += '<div class="cards-bar"><select id="c-set">' +
+          '<option value="all">Все вопросы (' + qs.length + ")</option>" +
+          (favs.length ? '<option value="fav">★ Избранное (' + favs.length + ")</option>" : "") +
+          units.map(function (u, i) { return '<option value="' + i + '">' + esc(u.name) + " (" + u.items.length + ")</option>"; }).join("") +
+          "</select>" + '<span class="muted small">Осталось: <b>' + (c.deck.length - c.pos) + "</b> · знаю: " + c.known + " из " + c.total + "</span></div>";
+        if (c.pos >= c.deck.length) {
+          h += '<div class="panel"><div class="empty"><b>Колода пройдена</b>Все ' + c.total + ' карточек отмечены как «знаю».<br><br>' +
+            '<button class="btn" id="c-again">Начать заново</button></div></div>';
+        } else {
+          var q = c.deck[c.pos];
+          h += '<div class="flashcard' + (c.flipped ? " flipped" : "") + '" id="c-card" tabindex="0">' +
+            '<div class="fc-top"><span class="muted small">' + esc(q.topic) + (q.rk ? " · РК" + q.rk : "") + "</span>" + favBtn(sid, q.id) + "</div>" +
+            '<div class="fc-q">' + esc(q.q) + "</div>" +
+            (c.flipped ? '<div class="fc-a">' + esc(q.options[q.answer]) + "</div>" +
+              (q.disputed && q.note ? '<div class="note" style="margin:12px 0 0"><b>Спорный вопрос.</b> ' + esc(q.note) + "</div>" : "") +
+              (q.aiAnswer ? '<div class="muted small" style="margin-top:10px">Ответ подобран ИИ</div>' : "")
+              : '<div class="fc-hint">Нажмите, чтобы увидеть ответ</div>') +
+            "</div>";
+          h += '<div class="btn-row cards-nav">' +
+            '<button class="btn secondary" id="c-prev"' + (c.pos === 0 ? " disabled" : "") + ">← Назад</button>" +
+            (c.flipped ? '<button class="btn danger-soft" id="c-again1">Повторить позже</button><button class="btn success" id="c-know">Знаю →</button>'
+              : '<button class="btn" id="c-flip">Показать ответ</button>') + "</div>";
+          h += '<p class="small muted keys-hint">Пробел — перевернуть, → — «знаю», ↓ — «повторить позже», ← — назад.</p>';
+        }
+        app.innerHTML = h;
+        var sel = document.getElementById("c-set");
+        sel.value = c.key;
+        sel.onchange = function () { sel.blur(); restart(sel.value); };
+        bind("c-again", function () { restart(c.key); });
+        var card = document.getElementById("c-card");
+        if (card) card.onclick = function (e) { if (e.target.closest("[data-fav]")) return; flip(); };
+        bind("c-flip", flip);
+        bind("c-know", know);
+        bind("c-again1", later);
+        bind("c-prev", back);
+      }
+      function done() { return cardState.pos >= cardState.deck.length; }
+      function flip() { if (done()) return; cardState.flipped = !cardState.flipped; draw(); }
+      function know() { if (done()) return; cardState.known++; cardState.pos++; cardState.flipped = false; draw(); }
+      function later() {
+        if (done()) return;
+        var c = cardState, q = c.deck[c.pos];
+        c.deck.splice(c.pos, 1);
+        c.deck.push(q);
+        c.flipped = false; draw();
+      }
+      function back() {
+        var c = cardState;
+        if (c.pos === 0) return;
+        c.pos--; c.known = Math.max(0, c.known - 1); c.flipped = false; draw();
+      }
+      cardState.api = { flip: flip, know: know, later: later, back: back };
+      draw();
+    }).catch(showError);
+  }
+
   function topicsOf(qs) {
     var map = {}, order = [];
     qs.forEach(function (q) {
@@ -245,7 +341,9 @@
         '<button class="action primary" data-start="exam"><b>Пройти как экзамен</b><span>' + Math.min(EXAM_COUNT, qs.length) +
         " случайных вопросов · 40 минут · результат в конце</span></button>" +
         '<button class="action" data-start="practice"><b>Тренировка</b><span>Все ' + qWord(qs.length) +
-        " по очереди · сразу видно, верно или нет</span></button></div>";
+        " по очереди · сразу видно, верно или нет</span></button>" +
+        (s.cards ? '<a class="action wide" href="#/s/' + sid + '/cards"><b>Карточки: вопрос → ответ</b><span>Читаете вопрос, нажимаете на карточку — видите правильный ответ. Для заучивания формулировок</span></a>' : "") +
+        "</div>";
       if (mist.length) {
         h += '<p style="margin:10px 0 0"><button class="btn link" data-start="mistakes">Прорешать мои ошибки (' + mist.length + ") →</button></p>";
       }
@@ -544,6 +642,7 @@
     if (parts[0] !== "test") stopTimer();
     window.scrollTo(0, 0);
     if (!parts.length) return renderHome();
+    if (parts[0] === "s" && parts[1] && parts[2] === "cards") return renderCards(parts[1]);
     if (parts[0] === "s" && parts[1]) return renderSubject(parts[1]);
     if (parts[0] === "test") return renderTest();
     if (parts[0] === "result") return renderResult();
@@ -551,6 +650,16 @@
   }
 
   document.addEventListener("keydown", function (e) {
+    if (modalEl.hidden && cardState && cardState.api && /\/cards$/.test(location.hash) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var tg = (e.target.tagName || "").toLowerCase();
+      if (tg === "select") return;
+      var a = cardState.api;
+      if (e.key === " " || e.key === "Enter") { a.flip(); e.preventDefault(); }
+      else if (e.key === "ArrowRight" && cardState.flipped) { a.know(); e.preventDefault(); }
+      else if (e.key === "ArrowDown" && cardState.flipped) { a.later(); e.preventDefault(); }
+      else if (e.key === "ArrowLeft") { a.back(); e.preventDefault(); }
+      return;
+    }
     if (!modalEl.hidden || !session || location.hash !== "#/test") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key;
